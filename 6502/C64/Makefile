@@ -17,7 +17,7 @@ all_src_files_petscii = $(patsubst src/%, cbmfiles/%, $(all_src_files))
 
 test_files = $(wildcard tests/*.f*)
 test_files_petscii = $(patsubst tests/%, cbmfiles/%, $(test_files))
-test_logs = $(patsubst %, test-%.log, $(vf_flavours))
+test_logs = $(patsubst %, test-%.log, $(vf_flavours) v4th-mega65-c64)
 test_resuls = $(patsubst %, test-%.result, $(vf_flavours))
 test_keyboard_input = some 12345 keys
 
@@ -222,6 +222,12 @@ test-v4th-x16e.log: cbmfiles/v4th-x16e | emulator/sdcard.img
 	mcopy -i emulator/sdcard.img ::TEST.LOG cbmfiles/test.log
 	petscii2ascii cbmfiles/test.log $@
 
+test-v4th-mega65-c64.log: emulator/v4th-c64.T64
+	rm -f cbmfiles/test.log
+	emulator/run-in-mega65emu.sh v4th-c64 \
+	  "include run-std-tests.fth\n$(test_keyboard_input)"
+	petscii2ascii cbmfiles/test.log $@
+
 test-%.result: test-%.log test-%.golden tests/evaluate-test.sh
 	rm -f $@
 	tests/evaluate-test.sh $(basename $@)
@@ -229,8 +235,14 @@ test-%.result: test-%.log test-%.golden tests/evaluate-test.sh
 emulator/sdcard.img: emulator/sdcard.sfdisk
 	rm -f $@ $@.tmp
 	dd if=/dev/zero of=$@.tmp count=64 bs=1M
+	# dd if=/dev/zero of=$@.tmp count=4096 bs=1M
 	sfdisk -w always -W always $@.tmp < $<
 	mformat -i $@.tmp -F
+	mv $@.tmp $@
+
+emulator/mega65files.d81:
+	rm -f $@ $@.tmp
+	c1541 -format mega65files,vf d81 $@.tmp
 	mv $@.tmp $@
 
 test-v4thblk-c64.golden: $(patsubst %, tests/golden/%.golden, \
@@ -263,6 +275,10 @@ test-v4th-x16.golden: $(patsubst %, tests/golden/%.golden, \
 
 test-v4th-x16e.golden: $(patsubst %, tests/golden/%.golden, \
     prelim mycore-noecho coreext double report-noblk)
+	cat $^ > $@
+
+test-v4th-mega65-c64.golden: $(patsubst %, tests/golden/%.golden, \
+    prelim mycore-echo coreext double report-noblk)
 	cat $^ > $@
 
 tests/golden/mycore-echo.golden: tests/golden/core-template.golden
